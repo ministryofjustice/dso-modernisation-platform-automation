@@ -25,6 +25,10 @@ This repository contains GitHub Actions workflows and supporting shell scripts f
 
 **Shell scripts** in `src/` are called directly from workflow steps and support a `dryrun` flag (`-d`) for safe testing of destructive operations.
 
+## OEM Agent Setup
+
+The Oracle OEM Agent Setup workflow installs or updates agents and promotes their targets. Select the Modernisation Platform account and enter an exact Ansible hostname or inventory group; the workflow only runs on matching hosts in that account. For example, a Delius database system can be targeted with `environment_name_delius_core_preproduction_stage_delius_dbs`, or a single database with `environment_name_delius_core_preproduction_stage_delius_primarydb`. Use the account's inventory groups or hostnames for Prisons systems.
+
 ## AWS Access
 
 All jobs authenticate to AWS via OIDC, assuming the `modernisation-platform-oidc-cicd` IAM role. Account IDs are resolved from the `MODERNISATION_PLATFORM_ENVIRONMENT_MANAGEMENT` secret, with automatic fallback to AWS Secrets Manager for accounts not yet present in the secret.
