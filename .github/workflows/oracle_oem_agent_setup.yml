@@ -1,0 +1,185 @@
+name: Oracle OEM Agent Setup
+run-name: Oracle OEM Agent Setup - ${{ inputs.TargetAccount }} - ${{ inputs.TargetHost }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      TargetAccount:
+        description: 'Modernisation Platform account containing the target'
+        required: true
+        type: choice
+        options:
+          - 'corporate-staff-rostering-preproduction'
+          - 'corporate-staff-rostering-production'
+          - 'delius-core-development'
+          - 'delius-core-test'
+          - 'delius-core-preproduction'
+          - 'delius-core-production'
+          - 'delius-mis-development'
+          - 'delius-mis-preproduction'
+          - 'delius-mis-production'
+          - 'hmpps-oem-development'
+          - 'hmpps-oem-test'
+          - 'hmpps-oem-preproduction'
+          - 'hmpps-oem-production'
+          - 'nomis-development'
+          - 'nomis-test'
+          - 'nomis-preproduction'
+          - 'nomis-production'
+          - 'nomis-combined-reporting-test'
+          - 'nomis-combined-reporting-preproduction'
+          - 'nomis-combined-reporting-production'
+          - 'oasys-development'
+          - 'oasys-test'
+          - 'oasys-preproduction'
+          - 'oasys-production'
+          - 'oasys-national-reporting-test'
+          - 'oasys-national-reporting-preproduction'
+          - 'oasys-national-reporting-production'
+      TargetHost:
+        description: 'Exact Ansible hostname or inventory group within the account'
+        required: true
+        type: string
+      VerboseOutput:
+        description: 'Ansible verbosity'
+        type: choice
+        default: ''
+        options:
+          - ''
+          - '-vv'
+          - '-vvv'
+          - '-vvvv'
+      SourceConfigVersion:
+        description: 'Branch/tag/commit for modernisation-platform-configuration-management'
+        type: string
+        default: 'main'
+
+permissions:
+  contents: read
+  packages: read
+  id-token: write
+
+env:
+  ANSIBLE_CONFIG: inventory/ansible/ansible.cfg
+  inventory: inventory/ansible
+
+jobs:
+  deployment:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/ministryofjustice/hmpps-delius-operational-automation:0.80.0
+    timeout-minutes: 1440
+    steps:
+      - name: Validate inputs
+        shell: bash
+        env:
+          TARGET_ACCOUNT: ${{ inputs.TargetAccount }}
+          TARGET_HOST: ${{ inputs.TargetHost }}
+          VERBOSE_OUTPUT: ${{ inputs.VeroseOutput }}
+          SOURCE_CONFIG_VERSION: ${{ inputs.SourceConfigVersion }}
+        run: |
+          if [[ ! "$TARGET_ACCOUNT" =~ ^[a-z0-9]+(-[a-z0-9]+)+$ ]]; then
+            echo "::error::Invalid TargetAccount"
+            exit 1
+          fi
+          if [[ ! "$TARGET_HOST" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$ ]]; then
+            echo "::error::TargetHost must be a single exact inventory hostname or group"
+            exit 1
+          fi
+          case "$VERBOSE_OUTPUT" in
+            ''|-vv|-vvv|-vvvv) ;;
+            *) echo "::error::Invalid Ansible verbosity"; exit 1 ;;
+          esac
+          if [[ -z "$SOURCE_CONFIG_VERSION" || "$SOURCE_CONFIG_VERSION" == refs/pull/* ||
+                "$SOURCE_CONFIG_VERSION" == refs/heads/* || "$SOURCE_CONFIG_VERSION" == refs/tags/* ]] ||
+             ! git check-ref-format --branch "$SOURCE_CONFIG_VERSION" >/dev/null 2>&1; then
+            echo "::error::SourceConfigVersion must be a branch, tag or commit SHA without a refs/ prefix"
+            exit 1
+          fi
+
+      - name: Checkout local repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Checkout inventory and configuration
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ministryofjustice/modernisation-platform-configuration-management
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            ansible/hosts
+            ansible/group_vars
+            ansible/ansible.cfg
+          path: inventory
+          ref: ${{ inputs.SourceConfigVersion }}
+          fetch-depth: 0
+
+      - name: Fetch required roles and site
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ministryofjustice/modernisation-platform-configuration-management
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            ansible/roles/oracle-oem-agent-setup
+            ansible/roles/oracle-oem-blackout
+            ansible/roles/oracle-oms-setup
+            ansible/roles/get-ec2-facts
+            ansible/roles/get-modernisation-platform-facts
+            ansible/roles/secretsmanager-passwords
+            ansible/roles/epel
+            ansible/site.yml
+          path: roles
+          ref: ${{ inputs.SourceConfigVersion }}
+          fetch-depth: 0
+
+      - name: Get account details
+        id: account
+        uses: ./.github/actions/get_account_details
+        with:
+          account_name: ${{ inputs.TargetAccount }}
+          secrets_json: ${{ secrets.MODERNISATION_PLATFORM_ENVIRONMENT_MANAGEMENT }}
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ steps.account.outputs.role_arn }}
+          role-session-name: ${{ steps.account.outputs.role_session_name }}
+          role-duration-seconds: 21600
+          aws-region: eu-west-2
+
+      - name: Validate inventory target
+        shell: bash
+        env:
+          TARGET_ACCOUNT: ${{ inputs.TargetAccount }}
+          TARGET_HOST: ${{ inputs.TargetHost }}
+        run: |
+          account_group="environment_name_${TARGET_ACCOUNT//-/_}"
+          inventory_json=$(ansible-inventory -i "$inventory" --list)
+          if ! jq -e --arg target "$TARGET_HOST" \
+            'has($target) or any(to_entries[]; .key != "_meta" and ((.value.hosts // []) | index($target) != null))' \
+            <<< "$inventory_json" >/dev/null; then
+            echo "::error::TargetHost is not an inventory hostname or group"
+            exit 1
+          fi
+          hosts=$(ansible all -i "$inventory" --list-hosts --limit "${account_group}:&${TARGET_HOST}")
+          echo "$hosts"
+          if [[ ! "$hosts" =~ hosts\ \([1-9][0-9]*\) ]]; then
+            echo "::error::TargetHost has no hosts in the selected account"
+            exit 1
+          fi
+
+      - name: Install OEM agent and promote targets
+        shell: bash
+        env:
+          TARGET_ACCOUNT: ${{ inputs.TargetAccount }}
+          TARGET_HOST: ${{ inputs.TargetHost }}
+          VERBOSE_OUTPUT: ${{ inputs.VerboseOutput }}
+        run: |
+          account_group="environment_name_${TARGET_ACCOUNT//-/_}"
+          ansible-playbook roles/ansible/site.yml \
+            -i "$inventory" \
+            --extra-vars "target=$account_group" \
+            --extra-vars force_role=oracle-oem-agent-setup \
+            --extra-vars role=oracle-oem-agent-setup \
+            --limit "$TARGET_HOST" \
+            --tags all,oem_agent_target_promote,update_target_properties \
+            $VERBOSE_OUTPUT
