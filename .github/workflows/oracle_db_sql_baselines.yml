@@ -25,6 +25,7 @@ on:
           - 'delius_core_preproduction_stage_delius          '
           - 'delius_core_production_prod_delius              '
           - 'delius_core_test_test_delius                    '
+          - 'delius_core_training_production_training_delius '
           - 'delius_mis_development_dev_boe                  '
           - 'delius_mis_development_dev_dsd                  '
           - 'delius_mis_development_dev_mis                  '
