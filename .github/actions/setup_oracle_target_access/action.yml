@@ -263,7 +263,7 @@ runs:
           echo "application_tier=${APPLICATION_TIER}"            >> $GITHUB_OUTPUT
           echo "application=${APPLICATION}"                      >> $GITHUB_OUTPUT
           echo "environment_type=${ENVIRONMENT_TYPE}"            >> $GITHUB_OUTPUT
-          if [[ "application" eq "delius-core" && "$application_tier" eq "training" ]]
+          if [[ "$application" == "delius-core" && "$application_tier" == "training" ]]
           then
             # Handle special case for the Delius Training environment
             echo "account_name=delius-core-training-production"  >> $GITHUB_OUTPUT 
