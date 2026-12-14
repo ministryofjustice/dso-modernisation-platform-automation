@@ -267,9 +267,9 @@ runs:
           then
             # Handle special case for the Delius Training environment
             echo "account_name=delius-core-training-production"  >> $GITHUB_OUTPUT 
-          fi          
-          echo "account_name=${APPLICATION}-${ENVIRONMENT_TYPE}" >> $GITHUB_OUTPUT          
-          echo "account_name=${APPLICATION}-${ENVIRONMENT_TYPE}" >> $GITHUB_OUTPUT
+          else
+             echo "account_name=${APPLICATION}-${ENVIRONMENT_TYPE}" >> $GITHUB_OUTPUT          
+          fi
           echo "batched_target_pairs=${BATCHED_TARGET_PAIRS}"    >> $GITHUB_OUTPUT
           echo "batch_count=${BATCH_COUNT}"                      >> $GITHUB_OUTPUT
 
