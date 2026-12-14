@@ -76,6 +76,9 @@ runs:
           case "${TARGET_ENVIRONMENT}" in
             delius_core_*|delius_mis_*)
                     case "${TARGET_ENVIRONMENT}" in
+                       delius_core_training_*)
+                          APPLICATION=delius-core-training
+                          ;;
                        delius_core_*)
                           APPLICATION=delius-core
                           ;;
