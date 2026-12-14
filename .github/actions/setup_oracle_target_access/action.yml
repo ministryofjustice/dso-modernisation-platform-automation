@@ -76,9 +76,6 @@ runs:
           case "${TARGET_ENVIRONMENT}" in
             delius_core_*|delius_mis_*)
                     case "${TARGET_ENVIRONMENT}" in
-                       delius_core_training_*)
-                          APPLICATION=delius-core-training
-                          ;;
                        delius_core_*)
                           APPLICATION=delius-core
                           ;;
@@ -266,6 +263,12 @@ runs:
           echo "application_tier=${APPLICATION_TIER}"            >> $GITHUB_OUTPUT
           echo "application=${APPLICATION}"                      >> $GITHUB_OUTPUT
           echo "environment_type=${ENVIRONMENT_TYPE}"            >> $GITHUB_OUTPUT
+          if [[ "application" eq "delius-core" && "$application_tier" eq "training" ]]
+          then
+            # Handle special case for the Delius Training environment
+            echo "account_name=delius-core-training-production"  >> $GITHUB_OUTPUT 
+          fi          
+          echo "account_name=${APPLICATION}-${ENVIRONMENT_TYPE}" >> $GITHUB_OUTPUT          
           echo "account_name=${APPLICATION}-${ENVIRONMENT_TYPE}" >> $GITHUB_OUTPUT
           echo "batched_target_pairs=${BATCHED_TARGET_PAIRS}"    >> $GITHUB_OUTPUT
           echo "batch_count=${BATCH_COUNT}"                      >> $GITHUB_OUTPUT
