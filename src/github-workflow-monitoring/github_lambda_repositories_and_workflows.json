@@ -8,7 +8,6 @@
   "dso-infra-azure-fixngo": [
     "terragrunt-DigitalStudioDevTestEnvironments.yaml",
     "terragrunt-NOMSDigitalStudioProduction1.yaml",
-    "terragrunt-NOMSProduction1.yaml",
     "terragrunt-PlatformOperations.yaml"
   ],
   "dso-modernisation-platform-automation": [
