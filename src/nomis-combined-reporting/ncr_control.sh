@@ -999,11 +999,17 @@ do_pipeline() {
   if [[ $1 == "start" ]]; then
     if [[ $2 == "all" || $2 == *8* ]]; then
       if ! pipeline_stage_ec2_start "STAGE 8: " "$CMS_START_STOP_SEQUENTIAL_WAIT_SECS" "$STAGE8_TIMEOUT_SECS" "$CMS_EC2_INFO"; then
-        return 1
+        # retry once
+        if ! pipeline_stage_ec2_start "STAGE 8: " "$CMS_START_STOP_SEQUENTIAL_WAIT_SECS" "$STAGE8_TIMEOUT_SECS" "$CMS_EC2_INFO"; then
+          return 1
+        fi
       fi
       if [[ -n $APP_EC2_INFO ]]; then
         if ! pipeline_stage_ec2_start "STAGE 8: " "$APP_START_STOP_SEQUENTIAL_WAIT_SECS" "$STAGE8_TIMEOUT_SECS" "$APP_EC2_INFO"; then
-          return 1
+          # retry once
+          if ! pipeline_stage_ec2_start "STAGE 8: " "$APP_START_STOP_SEQUENTIAL_WAIT_SECS" "$STAGE8_TIMEOUT_SECS" "$APP_EC2_INFO"; then
+            return 1
+          fi
         fi
       fi
       if ! set_env_ec2_info; then
@@ -1047,9 +1053,12 @@ do_pipeline() {
       fi
     fi
     if [[ $2 == "all" || $2 == *1* ]]; then
-      pipeline_stage_ec2_start "STAGE 1: " "$WEB_START_STOP_SEQUENTIAL_WAIT_SECS" "$STAGE1_TIMEOUT_SECS" "$WEB_EC2_INFO $WEBADMIN_EC2_INFO" || stage1_exitcode=$?
-      if [[ $stage1_exitcode != 0 && $FORCE != 1 ]]; then
-        return $stage1_exitcode
+      if ! pipeline_stage_ec2_start "STAGE 1: " "$WEB_START_STOP_SEQUENTIAL_WAIT_SECS" "$STAGE1_TIMEOUT_SECS" "$WEB_EC2_INFO $WEBADMIN_EC2_INFO"; then
+        # retry once
+        pipeline_stage_ec2_start "STAGE 1: " "$WEB_START_STOP_SEQUENTIAL_WAIT_SECS" "$STAGE1_TIMEOUT_SECS" "$WEB_EC2_INFO $WEBADMIN_EC2_INFO" || stage1_exitcode=$?
+        if [[ $stage1_exitcode != 0 && $FORCE != 1 ]]; then
+          return $stage1_exitcode
+        fi
       fi
       if ! set_env_ec2_info; then
         stage1_exitcode=1
